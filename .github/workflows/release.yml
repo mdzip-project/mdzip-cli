@@ -114,31 +114,73 @@ jobs:
         with:
           files: dist/*
 
+  # Open a pull request at microsoft/winget-pkgs for MDZip.Cli <version>.
+  # Komac (via WinGet Releaser) starts from the version already in winget-pkgs
+  # and swaps in the new zip URLs and hashes (x64, arm64). This is a job here,
+  # not a release-triggered workflow, because a release created with
+  # GITHUB_TOKEN doesn't start other workflows.
+  #
+  # Skips itself without the WINGET_TOKEN secret (a classic PAT on the account
+  # that owns the winget-pkgs fork, kylemwhite, scopes public_repo and
+  # workflow), or when the version is already in winget-pkgs or has an open
+  # pull request there, or when the repo variable WINGET_AUTO is false. A
+  # release that changes the package's shape (new architecture, a different
+  # file in the zip) needs hand-made manifests instead: docs/winget.md.
   winget:
     needs: release
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     if: github.ref_type == 'tag'
+    env:
+      TAG: ${{ github.ref_name }}
+      PACKAGE: MDZip.Cli
+      MANIFEST_PATH: manifests/m/MDZip/Cli
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Submit WinGet update
-        shell: pwsh
+      - name: Check whether WinGet already has this version
+        id: check
         env:
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+          WINGET_AUTO: ${{ vars.WINGET_AUTO }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)) {
-            Write-Host "Skipping WinGet submission because WINGET_TOKEN is not configured."
-            exit 0
-          }
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$WINGET_AUTO" = "false" ]; then
+            echo "::notice::The WINGET_AUTO variable is false; skipping the WinGet submission (submit by hand)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$HAS_TOKEN" != "true" ]; then
+            echo "::notice::WINGET_TOKEN is not set; skipping the WinGet submission."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if gh api "repos/microsoft/winget-pkgs/contents/$MANIFEST_PATH/$VERSION" --silent 2>/dev/null; then
+            echo "::notice::$PACKAGE $VERSION is already in winget-pkgs; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          OPEN=$(gh pr list --repo microsoft/winget-pkgs --state open \
+            --search "\"$PACKAGE\" \"$VERSION\" in:title" --json number,title \
+            --jq "[.[] | select(.title | contains(\"$PACKAGE\") and contains(\"$VERSION\"))] | .[0].number // empty")
+          if [ -n "$OPEN" ]; then
+            echo "::notice::$PACKAGE $VERSION already has an open pull request: https://github.com/microsoft/winget-pkgs/pull/$OPEN"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
-          $version = "${{ github.ref_name }}" -replace '^v', ''
+      - name: Submit to winget-pkgs
+        id: submit
+        if: steps.check.outputs.skip == 'false'
+        # Pinned to a commit: this action gets a token that opens pull requests.
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # main, 2026-10-07
+        with:
+          identifier: ${{ env.PACKAGE }}
+          version: ${{ steps.check.outputs.version }}
+          release-tag: ${{ env.TAG }}
+          installers-regex: 'mdz-v[0-9.]+-win-(x64|arm64)\.zip$'
+          fork-user: kylemwhite
+          token: ${{ secrets.WINGET_TOKEN }}
 
-          .\scripts\update-winget.ps1 `
-            -PackageIdentifier "MDZip.Cli" `
-            -Version $version `
-            -Tag "${{ github.ref_name }}" `
-            -RepoOwner "${{ github.repository_owner }}" `
-            -RepoName "${{ github.event.repository.name }}" `
-            -Token $env:WINGET_TOKEN `
-            -Submit
+      - name: Report
+        if: steps.submit.outputs.pr-url != ''
+        env:
+          PR_URL: ${{ steps.submit.outputs.pr-url }}
+        run: |
+          echo "::notice::WinGet pull request: $PR_URL"

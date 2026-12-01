@@ -49,12 +49,23 @@ and every update. `ManifestVersion` is `1.12.0` (the current client schema);
 
 See [winget-todo.md](../winget-todo.md) for the short step list.
 
-## Alternative paths (not the default)
+## Automatic submission (the default)
 
-These exist but are **not** needed for the interactive, in-repo flow above:
+The `winget` job in `.github/workflows/release.yml` runs after each `v*` tag's
+GitHub release. It uses Komac (via WinGet Releaser, pinned to a commit) to take
+the version already in winget-pkgs, swap in the new zip URLs and hashes (x64,
+arm64), and open the pull request from the `kylemwhite` fork.
 
-- `scripts/update-winget.ps1` / `wingetcreate new` can *generate* manifests
-  interactively instead of copy-editing the committed set.
-- The `winget` job in `.github/workflows/release.yml` can auto-submit on each
-  `v*` tag **if** a `WINGET_TOKEN` secret (a GitHub PAT with `public_repo`) is
-  configured. Without the secret it safely skips, which is the default here.
+- It needs the `WINGET_TOKEN` secret: a classic PAT on `kylemwhite` with
+  `public_repo` and `workflow` (fine-grained tokens can't open the pull
+  request). Without it the job skips.
+- It skips a version that's already in winget-pkgs or has an open pull request.
+- A release that changes the package's shape (a new architecture, a different
+  file in the zip, a new alias) needs the hand-made manifests above instead.
+  Before tagging it, run `gh variable set WINGET_AUTO --body false` so the job
+  skips; submit by hand; then `gh variable delete WINGET_AUTO`.
+- `winget/MDZip.Cli/` holds the hand-made submissions (through 2.1.0); the job
+  doesn't add to it.
+
+`scripts/update-winget.ps1` (`wingetcreate`) is no longer used by CI. It can still
+generate manifests interactively (`-Mode New`).

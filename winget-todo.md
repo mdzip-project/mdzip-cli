@@ -1,4 +1,9 @@
-# Winget — publish MDZip.Cli (pre-authored, interactive, no PAT)
+# Winget — publish MDZip.Cli
+
+**Automatic:** the `winget` job in `.github/workflows/release.yml` opens the
+winget-pkgs pull request after each `v*` tag's release (see
+[docs/winget.md](docs/winget.md)). The hand-made route below is for releases
+that change the package's shape, and for when the job fails.
 
 Manifests are committed in this repo at `winget/MDZip.Cli/<version>/`.
 Identifier `MDZip.Cli`, moniker `mdz`. Full reference: [docs/winget.md](docs/winget.md).
