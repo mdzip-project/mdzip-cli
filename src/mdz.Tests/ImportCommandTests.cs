@@ -117,6 +117,37 @@ public class ImportCommandTests : IDisposable
             MdzArchive.ReadText(Output, "index.md"));
     }
 
+    [Theory]
+    [InlineData("assets/what%3F%20(1).png")] // Bear's spelling: brackets left as they are
+    [InlineData("assets/what%3F%20%281%29.png")]
+    [InlineData("assets/what%3f%20%281%29.png")] // lowercase hex
+    [InlineData("<assets/what? (1).png>")]
+    public async Task RenamedLinks_AreFound_HoweverTheyAreEncoded(string link)
+    {
+        var source = Zip("b.textpack",
+            ("info.json", Utf8(Info)), ("text.md", Utf8($"![a]({link})\n")), ("assets/what? (1).png", Png));
+
+        Assert.Equal(0, await Import(source));
+
+        Assert.Equal(Png, MdzArchive.ReadBytes(Output, "assets/what_ (1).png"));
+        var expected = link.StartsWith('<') ? "<assets/what_%20%281%29.png>" : "assets/what_%20%281%29.png";
+        Assert.Equal($"![a]({expected})\n", MdzArchive.ReadText(Output, "index.md"));
+    }
+
+    [Fact]
+    public async Task RenamedLinks_WithNonAsciiNames_AreFound()
+    {
+        var source = Zip("e.textpack",
+            ("info.json", Utf8(Info)),
+            ("text.md", Utf8("![a](assets/%F0%9F%8C%B1%20caf%C3%A9:1.png) ![b](assets/🌱%20café%3A1.png)\n")),
+            ("assets/🌱 café:1.png", Png));
+
+        Assert.Equal(0, await Import(source));
+
+        const string renamed = "assets/%F0%9F%8C%B1%20caf%C3%A9_1.png";
+        Assert.Equal($"![a]({renamed}) ![b]({renamed})\n", MdzArchive.ReadText(Output, "index.md"));
+    }
+
     [Fact]
     public async Task AnExistingIndex_IsKept()
     {
