@@ -118,7 +118,7 @@ public class ImportCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("assets/what%3F%20(1).png")] // Bear's spelling: brackets left as they are
+    [InlineData("assets/what%3F%20(1).png")] // brackets left as they are
     [InlineData("assets/what%3F%20%281%29.png")]
     [InlineData("assets/what%3f%20%281%29.png")] // lowercase hex
     [InlineData("<assets/what? (1).png>")]

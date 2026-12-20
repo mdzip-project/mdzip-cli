@@ -70,7 +70,8 @@ internal sealed class LinkUpdater
 
     /// <summary>
     /// A pattern for <paramref name="path"/> however a link spells it: each character as itself or
-    /// %-encoded, in any mix. Apps encode different characters: Bear writes <c>what%3F%20(1).png</c>.
+    /// %-encoded, in any mix. Apps encode different characters: some leave brackets as they are, as in
+    /// <c>what%3F%20(1).png</c>.
     /// </summary>
     private static string AnySpelling(string path)
     {
