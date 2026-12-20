@@ -204,4 +204,55 @@ public class ImportCommandTests : IDisposable
             Assert.DoesNotContain(document.Files, f => f.ArchivePath == "assets/key.png");
         }
     }
+
+    private const string WflixuManifest = """
+        {"version":"1.0.0","title":"Trip: part 1/2","author":"A. Writer","date":"2025-12-11","filename":"trip.md","language":"en",
+         "subject":null,"keywords":["a","b"],"assets":[{"id":"a","path":"assets/images/a.png","type":"image","alt":"A","title":null}]}
+        """;
+
+    [Fact]
+    public async Task Wflixu_LinksAndManifestAreConverted()
+    {
+        var source = Zip("trip.mdz",
+            ("index.md", Utf8("![A](assets://assets/images/a.png) <img src=\"assets://assets/images/a.png\">\n![B](assets://assets/files/b.jpg?source=1)\nassets:// is a scheme.\n")),
+            ("manifest.json", Utf8(WflixuManifest)), ("assets/images/a.png", Png), ("assets/files/b.jpg?source=1", Png));
+
+        Assert.Equal(0, await Import(source));
+
+        Assert.Equal(
+            "![A](assets/images/a.png) <img src=\"assets/images/a.png\">\n![B](assets/files/b.jpg)\nassets:// is a scheme.\n",
+            MdzArchive.ReadText(Output, "index.md"));
+        Assert.Equal(["assets/files/b.jpg", "assets/images/a.png", "index.md", "manifest.json"], MdzArchive.List(Output));
+        var manifest = MdzArchive.ReadManifest(Output)!;
+        Assert.Equal("Trip: part 1/2", manifest.Title);
+        Assert.Equal("A. Writer", manifest.Author?.Name);
+        Assert.Equal("2025-12-11T12:00:00Z", manifest.Created);
+        Assert.Equal("en", manifest.Language);
+        Assert.Equal(["a", "b"], manifest.Keywords!);
+        Assert.Null(manifest.Version);
+        var check = MdzArchive.Validate(Output);
+        Assert.True(check.IsValid);
+        Assert.Empty(check.Warnings);
+        Assert.Contains(new WflixuMdzImporter().Import(ImportSource.Open(source)).Notes, n => n.EndsWith("manifest: filename."));
+    }
+
+    [Theory]
+    [InlineData("""{"spec":{"version":"1.2.2"},"version":"1.0.0","title":"T","author":{"name":"A"}}""")]
+    [InlineData("""{"version":"1.0.0","title":"T","entryPoint":"index.md","date":"2025-12-11"}""")]
+    [InlineData("""{"version":"1.0.0","title":"T"}""")]
+    [InlineData("""{"version":"2.0.0","title":"T","assets":[]}""")]
+    public async Task AnMdzipArchive_IsNotTakenForWflixu(string manifest)
+    {
+        Assert.Equal(1, await Import(Zip("m.mdz", ("index.md", Utf8("x")), ("manifest.json", Utf8(manifest)))));
+        Assert.False(File.Exists(Output));
+    }
+
+    [Fact]
+    public async Task TheSourceIsNeverReplaced()
+    {
+        var source = Zip("out.mdz", ("index.md", Utf8("x")), ("manifest.json", Utf8(WflixuManifest)));
+        var before = File.ReadAllBytes(source);
+        Assert.Equal(1, await Import(source, "--force"));
+        Assert.Equal(before, File.ReadAllBytes(source));
+    }
 }
