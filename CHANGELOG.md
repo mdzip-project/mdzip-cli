@@ -9,8 +9,11 @@ All notable changes to this project will be documented in this file.
 
 - **`mdz import` converts [wflixu/mdz](https://github.com/wflixu/mdz) files** ([#8](https://github.com/mdzip-project/mdzip-cli/issues/8)), an independent format with the same extension and nearly the same layout. Its title, author, date, language, description, keywords and license become an MDZip manifest, and the `assets://` image links its first version wrote become normal links. A file is recognized by its manifest, so an MDZip archive is never taken for one, and the source is never overwritten.
 
+### Changed
+- Updated `MDZip.Core` to `2.2.1`, which reads image links with brackets in the path, such as `assets/photo%20(1).png`. Before, `mdz import` warned that such an image was missing when it wasn't.
+
 ### Tests
-- `import`: a folder, and a TextPack with and without the wrapping folder and macOS's extra files; renamed files and their links; an existing `index.md`; text that isn't Markdown; a missing or damaged `info.json`; symbolic links; sources that aren't a bundle, or hold two; a wflixu/mdz file's links and manifest; MDZip archives that aren't taken for one; output that would replace the source.
+- `import`: a folder, and a TextPack with and without the wrapping folder and macOS's extra files; renamed files and their links, however the links are encoded; an existing `index.md`; text that isn't Markdown; a missing or damaged `info.json`; symbolic links; sources that aren't a bundle, or hold two; a wflixu/mdz file's links and manifest; MDZip archives that aren't taken for one; output that would replace the source.
 
 ## [2.2.0] - 2026-12-07
 
