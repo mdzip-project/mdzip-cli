@@ -49,7 +49,7 @@ internal sealed class LinkUpdater
     private readonly List<(string Pattern, string Target)> _updates = [];
 
     public void Renamed(string from, string to) =>
-        _updates.Add(($"{Before}(?:{Regex.Escape(Encode(from))}|{Regex.Escape(from)}){After}", Encode(to)));
+        _updates.Add(($"{Before}{AnySpelling(from)}{After}", Encode(to)));
 
     /// <summary>Removes <paramref name="prefix"/> from the start of links, before any renames are applied.</summary>
     public void RemovePrefix(string prefix) => _updates.Insert(0, (Before + Regex.Escape(prefix), string.Empty));
@@ -67,4 +67,25 @@ internal sealed class LinkUpdater
     }
 
     private static string Encode(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
+    /// <summary>
+    /// A pattern for <paramref name="path"/> however a link spells it: each character as itself or
+    /// %-encoded, in any mix. Apps encode different characters: Bear writes <c>what%3F%20(1).png</c>.
+    /// </summary>
+    private static string AnySpelling(string path)
+    {
+        var pattern = new StringBuilder();
+        foreach (var rune in path.EnumerateRunes())
+        {
+            if (rune.Value == '/')
+            {
+                pattern.Append('/');
+                continue;
+            }
+            Span<byte> bytes = stackalloc byte[4];
+            var encoded = string.Concat(bytes[..rune.EncodeToUtf8(bytes)].ToArray().Select(b => $"%{b:X2}"));
+            pattern.Append($"(?:{Regex.Escape(rune.ToString())}|(?i:{encoded}))");
+        }
+        return pattern.ToString();
+    }
 }
