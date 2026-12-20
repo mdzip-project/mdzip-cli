@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- **`mdz import`, for TextBundle and TextPack** ([#4](https://github.com/mdzip-project/mdzip-cli/issues/4)): `mdz import "Trip Notes.textpack"` makes an `.mdz` from a `.textbundle` folder, a `.textpack` file or a zipped bundle. The text becomes `index.md`, images keep their paths, and the title is the bundle's name unless `--title` is given. Names that aren't allowed in an `.mdz` are changed and links to them updated; `info.json` fields that have no place in the manifest, missing images and symbolic links (never followed) are reported. ZIP sources are read in place with `MDZip.Core`'s limits and checksums, not unpacked to disk. Other formats can be added behind the same `IDocumentImporter` interface.
+
+### Tests
+- `import`: a folder, and a TextPack with and without the wrapping folder and macOS's extra files; renamed files and their links; an existing `index.md`; text that isn't Markdown; a missing or damaged `info.json`; symbolic links; sources that aren't a bundle, or hold two.
+
 ## [2.2.0] - 2026-12-07
 
 ### Added

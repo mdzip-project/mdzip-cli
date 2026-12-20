@@ -17,6 +17,7 @@ internal static class HelpPrinter
         Console.WriteLine("Usage:");
         Console.WriteLine("  mdz <command> [options]");
         Console.WriteLine("  mdz create <source> <output> [options]");
+        Console.WriteLine("  mdz import <source> [output] [options]");
         Console.WriteLine("  mdz add <archive> <entry-path> <file>");
         Console.WriteLine("  mdz remove <archive> <entry-path>");
         Console.WriteLine("  mdz extract <archive> [options]");

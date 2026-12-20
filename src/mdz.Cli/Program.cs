@@ -34,6 +34,7 @@ var rootCommand = new RootCommand(
     "Use 'mdz <command> --help' for command-specific options.")
 {
     CreateCommand.Build(),
+    ImportCommand.Build(),
     AddCommand.Build(),
     RemoveCommand.Build(),
     ExtractCommand.Build(),
