@@ -751,7 +751,7 @@ public static class CreateCommand
         manifest.Mode = requestedMode;
     }
 
-    private static ManifestProducer BuildProducerMetadata()
+    internal static ManifestProducer BuildProducerMetadata()
     {
         var appAssembly = Assembly.GetEntryAssembly() ?? typeof(CreateCommand).Assembly;
         var appVersion = GetInformationalVersion(appAssembly);
@@ -785,7 +785,7 @@ public static class CreateCommand
         return assembly.GetName().Version?.ToString();
     }
 
-    private static string SanitiseArchivePath(string path)
+    internal static string SanitiseArchivePath(string path)
     {
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         var safeSegments = segments
@@ -813,7 +813,7 @@ public static class CreateCommand
         return sanitized;
     }
 
-    private static string MakeUniqueArchivePath(string candidate, HashSet<string> usedPaths)
+    internal static string MakeUniqueArchivePath(string candidate, HashSet<string> usedPaths)
     {
         // Archive paths are stored NFC (§5.4). Names that differ only in case are allowed but
         // collide on case-insensitive file systems, so they're still made unique here.
