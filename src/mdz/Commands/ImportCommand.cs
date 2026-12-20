@@ -16,7 +16,7 @@ namespace MDZip.Commands;
 /// </summary>
 public static class ImportCommand
 {
-    private static readonly IReadOnlyList<IDocumentImporter> Importers = [new TextBundleImporter()];
+    private static readonly IReadOnlyList<IDocumentImporter> Importers = [new TextBundleImporter(), new WflixuMdzImporter()];
 
     private static readonly JsonSerializerOptions ManifestJson = new()
     {
@@ -28,7 +28,7 @@ public static class ImportCommand
     {
         var sourceArg = new Argument<string>(
             name: "source",
-            description: "The document to import: a .textbundle folder or a .textpack file.");
+            description: "The document to import: a .textbundle folder, a .textpack file, or an .mdz made by the separate wflixu/mdz project.");
 
         var outputArg = new Argument<FileInfo?>(
             name: "output",
@@ -47,11 +47,11 @@ public static class ImportCommand
 
         var titleOption = new Option<string?>(
             aliases: ["--title", "-t"],
-            description: "Document title for manifest.title. Defaults to the source's name.");
+            description: "Document title for manifest.title. Defaults to the source's title or name.");
 
         var cmd = new Command(
             "import",
-            "Create an .mdz archive from a TextBundle or TextPack.\n\nExample:\n  mdz import \"Trip Notes.textpack\"")
+            "Create an .mdz archive from a TextBundle, a TextPack or a wflixu/mdz file.\n\nExample:\n  mdz import \"Trip Notes.textpack\"")
         {
             sourceArg,
             outputArg,
@@ -83,20 +83,22 @@ public static class ImportCommand
                     $"'{source.Name}' isn't a format mdz can import ({string.Join(", ", Importers.Select(i => i.FormatName))}).");
             var document = importer.Import(source);
 
-            var outputPath = output?.FullName ?? Path.GetFullPath(document.Title + ".mdz");
+            var outputPath = output?.FullName ?? Path.GetFullPath(document.Name + ".mdz");
             if (!Path.HasExtension(outputPath))
                 outputPath += ".mdz";
             if (Directory.Exists(outputPath))
                 throw new ImportException($"Output path '{outputPath}' is an existing directory.");
+            if (string.Equals(outputPath, Path.GetFullPath(sourcePath), StringComparison.OrdinalIgnoreCase))
+                throw new ImportException("The output would replace the file being imported. Give it another name with --output.");
             if (File.Exists(outputPath) && !force)
                 throw new ImportException($"Output file '{outputPath}' already exists. Use --force to overwrite.");
 
-            var manifest = MdzArchive.CreateManifest(new ManifestEditableMetadata
-            {
-                Title = string.IsNullOrWhiteSpace(title) ? document.Title : title,
-                EntryPoint = document.EntryPoint,
-                Mode = "document",
-            });
+            var metadata = document.Metadata;
+            metadata.Title = string.IsNullOrWhiteSpace(title) ? metadata.Title : title;
+            metadata.EntryPoint = document.EntryPoint;
+            metadata.Mode = "document";
+            var manifest = MdzArchive.CreateManifest(metadata);
+            manifest.Created = document.Created ?? manifest.Created;
             manifest.Producer = CreateCommand.BuildProducerMetadata();
 
             Write(outputPath, document, manifest);
@@ -105,7 +107,9 @@ public static class ImportCommand
                 Console.WriteLine($"Note: {note}");
             foreach (var missing in MdzArchive.FindOrphanedAssets(outputPath).UnresolvedReferences
                          .Where(r => r.Reason is "not-found" or "invalid-path").Select(r => r.Reference).Distinct())
-                Console.Error.WriteLine($"Warning: the document uses '{missing}', which isn't in the {importer.FormatName}.");
+                Console.Error.WriteLine($"Warning: the document uses '{missing}', which isn't in '{source.Name}'.");
+            foreach (var warning in MdzArchive.Validate(outputPath).Warnings)
+                Console.Error.WriteLine($"Warning: {warning}");
             Console.WriteLine($"Imported {document.Files.Count} file(s) from {importer.FormatName} '{source.Name}'.");
             Console.WriteLine($"Created '{outputPath}'");
             return 0;

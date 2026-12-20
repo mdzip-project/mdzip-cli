@@ -1,3 +1,5 @@
+using MDZip.Core.Models;
+
 namespace MDZip.Importers;
 
 /// <summary>
@@ -20,12 +22,16 @@ public interface IDocumentImporter
 public sealed class ImportException(string message) : Exception(message);
 
 /// <summary>What an importer found.</summary>
-/// <param name="Title">The document's title.</param>
+/// <param name="Name">The document's file name without an extension, used to name the .mdz.</param>
+/// <param name="Metadata">The manifest fields the source provides, at least a title.</param>
+/// <param name="Created">When the document was created (RFC 3339), or null if the source doesn't say.</param>
 /// <param name="EntryPoint">Archive path of the main document; one of <paramref name="Files"/>.</param>
 /// <param name="Files">Every file for the archive, at a valid and unique archive path.</param>
 /// <param name="Notes">What was changed or left out, one sentence each.</param>
 public sealed record ImportedDocument(
-    string Title,
+    string Name,
+    ManifestEditableMetadata Metadata,
+    string? Created,
     string EntryPoint,
     IReadOnlyList<ImportedFile> Files,
     IReadOnlyList<string> Notes);

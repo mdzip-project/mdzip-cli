@@ -1,9 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
-using MDZip.Commands;
 using MDZip.Core;
+using MDZip.Core.Models;
 
 namespace MDZip.Importers;
 
@@ -54,23 +53,12 @@ public sealed class TextBundleImporter : IDocumentImporter
             .First(name => name == text || !files.Any(f => MdzSpec.SamePath(f, name)));
         used.Add(entryPoint);
 
-        var imported = new List<ImportedFile>();
-        var renamed = new List<(string From, string To)>();
-        // Files that keep their names go first, so a renamed one never takes a name that's in use.
-        foreach (var file in files.Where(f => f != text && !IsInfo(f)).OrderBy(f => MdzSpec.PathProblem(f) is null ? 0 : 1))
-        {
-            var safe = MdzSpec.PathProblem(file) is null ? file : CreateCommand.SanitiseArchivePath(file);
-            var path = CreateCommand.MakeUniqueArchivePath(safe, used);
-            if (!MdzSpec.SamePath(path, file))
-            {
-                renamed.Add((file, path));
-                notes.Add($"Renamed '{file}' to '{path}': the name isn't allowed in an .mdz or is already used.");
-            }
-            imported.Add(new ImportedFile(path, () => source.Read(root + file)));
-        }
+        var (imported, links) = ImportedFiles.Build(
+            files.Where(f => f != text && !IsInfo(f)), file => source.Read(root + file), used, notes);
+        imported.Insert(0, new ImportedFile(entryPoint, () => links.Update(source.Read(root + text))));
 
-        imported.Insert(0, new ImportedFile(entryPoint, () => ReadText(source.Read(root + text), renamed)));
-        return new ImportedDocument(BundleTitle(source.Name), entryPoint, imported, notes);
+        var name = BundleName(source.Name);
+        return new ImportedDocument(name, new ManifestEditableMetadata { Title = name }, Created: null, entryPoint, imported, notes);
     }
 
     private static bool HasBundleExtension(string name) =>
@@ -179,29 +167,7 @@ public sealed class TextBundleImporter : IDocumentImporter
         || type.Contains("markdown", StringComparison.OrdinalIgnoreCase)
         || type is "public.plain-text" or "public.utf8-plain-text" or "public.text";
 
-    /// <summary>The document as UTF-8, with its links following any renamed files. Otherwise unchanged.</summary>
-    private static byte[] ReadText(byte[] bytes, List<(string From, string To)> renamed)
-    {
-        if (renamed.Count == 0)
-            return bytes;
-
-        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-        var text = reader.ReadToEnd();
-        foreach (var (from, to) in renamed.OrderByDescending(r => r.From.Length))
-        {
-            var target = EncodePath(to);
-            // Only where a link or image target starts and ends, so the same words in a sentence stay as they are.
-            text = Regex.Replace(
-                text,
-                $"""(?<=[(<"']|\]:[ \t]*|[(<"' \t]\./)(?:{Regex.Escape(EncodePath(from))}|{Regex.Escape(from)})(?=[)>"'\s#]|$)""",
-                _ => target);
-        }
-        return Encoding.UTF8.GetBytes(text);
-    }
-
-    private static string EncodePath(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
-
-    private static string BundleTitle(string name)
+    private static string BundleName(string name)
     {
         var title = name;
         // "Note.textbundle.zip" is how some tools send a bundle.
