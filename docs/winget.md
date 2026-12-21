@@ -60,12 +60,17 @@ arm64), and open the pull request from the `kylemwhite` fork.
   `public_repo` and `workflow` (fine-grained tokens can't open the pull
   request). Without it the job skips.
 - It skips a version that's already in winget-pkgs or has an open pull request.
+- Release notes come from the GitHub release: Komac copies its description as
+  `ReleaseNotes` and its page as `ReleaseNotesUrl`, and leaves both out when the
+  description is empty. The `release` job writes that description from the
+  version's `CHANGELOG.md` section, so finish the CHANGELOG before tagging.
 - A release that changes the package's shape (a new architecture, a different
   file in the zip, a new alias) needs the hand-made manifests above instead.
   Before tagging it, run `gh variable set WINGET_AUTO --body false` so the job
   skips; submit by hand; then `gh variable delete WINGET_AUTO`.
 - `winget/MDZip.Cli/` holds the hand-made submissions (through 2.1.0); the job
-  doesn't add to it.
+  doesn't add to it (2.3.0 was also made by hand, before the job wrote
+  release notes).
 
 `scripts/update-winget.ps1` (`wingetcreate`) is no longer used by CI. It can still
 generate manifests interactively (`-Mode New`).

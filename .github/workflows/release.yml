@@ -109,10 +109,36 @@ jobs:
           pattern: package-*
           merge-multiple: true
 
+      - name: Check out the changelog
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+          path: src
+
+      # The release body is this version's CHANGELOG section. Komac (the
+      # winget job) copies it into the WinGet manifest as ReleaseNotes, with
+      # the release page as ReleaseNotesUrl; with an empty body it leaves both
+      # out, and winget-pkgs flags the PR as inconsistent with the last version.
+      - name: Take the release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          VERSION="${VERSION#v}"
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { p = 1; next }
+            p && /^## \[/ { exit }
+            p { print }
+          ' src/CHANGELOG.md | sed -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::warning::CHANGELOG.md has no section for $VERSION; the release has no notes, and the WinGet PR won't either."
+          fi
+
       - name: Publish GitHub release assets
         uses: softprops/action-gh-release@v3
         with:
           files: dist/*
+          body_path: release-notes.md
 
   # Open a pull request at microsoft/winget-pkgs for MDZip.Cli <version>.
   # Komac (via WinGet Releaser) starts from the version already in winget-pkgs
