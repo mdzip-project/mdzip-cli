@@ -69,7 +69,11 @@ public static class LsCommand
                 }
 
                 Console.WriteLine();
-                Console.WriteLine($"{entries.Count} file(s)");
+                // Stored folder entries are listed too (path ending in /), and counted apart from files.
+                var folders = entries.Count(e => e.IsDirectory);
+                Console.WriteLine(folders == 0
+                    ? $"{entries.Count} file(s)"
+                    : $"{entries.Count - folders} file(s), {folders} folder(s)");
             }
             else
             {
