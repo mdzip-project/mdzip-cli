@@ -70,6 +70,7 @@ mdz --help
 mdz <command> [options]
 mdz create <source> <output> [options]
 mdz import <source> [output] [options]
+mdz post github issue|discussion <draft> [options]
 mdz add <archive> <entry-path> <file>
 mdz remove <archive> <entry-path>
 mdz extract <archive> [options]
@@ -101,6 +102,7 @@ Note: `<archive>` is the `.mdz` file path; `.mdz` extension is optional.
 | `inspect` | Inspect metadata and manifest information of an `.mdz` archive |
 | `textconv` | Print an archive as plain text, so `git diff` shows what changed inside it |
 | `merge` | Merge two versions of an archive, for `git merge` |
+| `post` | Publish an `.mdz` draft as a GitHub issue or Discussion, with its images uploaded and linked in place |
 
 ---
 
@@ -210,6 +212,49 @@ wflixu/mdz:
 
 ---
 
+### `mdz post github issue|discussion <draft> [options]`
+
+Publishes an `.mdz` draft as a GitHub issue or Discussion. Write the post as the draft's entry document with its images beside it; one command uploads the images, links them in place and posts it. GitHub is the first destination; the command names it so others can follow. [Posting with mdz post](https://mdzip.org/docs/post.html) explains it in full.
+
+```bash
+mdz post github issue bug.mdz --repo owner/project --image-repo owner/assets --dry-run
+mdz post github issue bug.mdz --repo owner/project --image-repo owner/assets --label bug
+mdz post github discussion news.mdz --repo owner/project --category Announcements
+mdz post bug.mdz --update
+```
+
+The draft:
+
+- The entry document is the post. Its first `#` heading is the title; only blank lines and HTML comments may come before it. Everything after it is the body.
+- Lines between `<!-- post:skip -->` and `<!-- /post:skip -->` are left out, with the blank line after them. Other files in the draft (`notes.md`, `README.md`, ...) are never posted, and nor are their images.
+- Images in the body (`![alt](path)`, reference-style `![alt][id]`, `<img src="path">`) that are in the draft are uploaded; only their path changes. Web addresses stay as they are. Images inside code are text.
+
+What it does: reads the entry document in place (nothing is extracted), checks it, checks GitHub (the repository, category and labels exist and you can write to them, and which images are already uploaded), commits the new images to the image repository in one commit, swaps each image's path for its `raw.githubusercontent.com` address pinned to that commit, posts, reads the post back to check GitHub stored what was sent, and records the post in the draft's `manifest.json` as a `post` list entry (`"to": "github"`, the target, the address and number, and each image's commit). Nothing is committed or posted until every check has passed.
+
+Checks that stop it: the post isn't valid UTF-8 or contains U+FFFD; text that looks garbled by a wrong encoding (`â€™` for `'`; `--allow-suspect-text` overrides); no `#` heading, or text before it; a skip block unclosed or nested; a missing image; a link to another file in the draft (a dead link once posted); the draft already posted there without `--update`; a missing repository, category or label; labels without push access (GitHub drops them silently); a private image repository. Warnings: a paragraph written across several lines (GitHub keeps single line breaks), an image over 5 MB, and in a Discussion an `<img>` without `width` and `height`.
+
+Signing in: a token from `GH_TOKEN`, then `GITHUB_TOKEN`, then `gh auth token` (the [GitHub CLI](https://cli.github.com)'s sign-in). It needs to write issues or Discussions on the target repository and contents on the image repository. The token is never printed. `--dry-run` works without one and says which GitHub checks it skipped.
+
+| Option | Description |
+|--------|-------------|
+| `--repo` | Where the issue or Discussion goes: `owner/name` |
+| `--category` | The Discussion category, by name (Discussions only, required there) |
+| `--label` | An issue label; repeat for more |
+| `--image-repo` | A public repository to commit the images to. Defaults to `--repo` when that's public and you can push to it |
+| `--image-branch` | The image repository's branch. Defaults to its default branch |
+| `--folder` | The images' folder in the image repository. Defaults to `issue-images/<date>-<draft>` for an issue and `announcements/<date>-<draft>` for a Discussion; each image keeps its path in the draft below it |
+| `--dry-run` | Build the post and run every check, then show the title, the image plan and the body. Nothing is uploaded, posted or changed |
+| `--out` | Also write `title.txt` and `body.md` (UTF-8) to this folder |
+| `--out-images` | With `--out`, also write the images the body uses, under their paths in the draft |
+| `--image-base` | In a `--dry-run` body, point each image at `<url>/<path in the draft>`, to publish somewhere `mdz post` doesn't reach |
+| `--update` | Edit the post recorded in the draft instead of making a new one. Unchanged images keep their addresses |
+| `--no-record` | Don't record the post in the draft |
+| `--allow-suspect-text` | Post even though the text looks garbled by a wrong encoding |
+
+Options on the command line win over the draft's record, and the record supplies the rest, so a draft whose manifest already names its target posts with just `mdz post <draft>`. `MDZ_GITHUB_API` changes the API address (`https://api.github.com`).
+
+---
+
 ### `mdz add <archive> <entry-path> <file>`
 
 Adds a local file into an existing archive at the given archive-relative path. If the entry path already exists, it is replaced.
@@ -271,7 +316,7 @@ mdz ls my-doc.mdz --long
 
 | Option | Description |
 |--------|-------------|
-| `--long, -l` | Show detailed information (size, compressed size, last modified) |
+| `--long, -l` | Show detailed information (size, compressed size, last modified). Stored folder entries are listed too, with a path ending in `/`, and counted apart from files |
 
 ---
 

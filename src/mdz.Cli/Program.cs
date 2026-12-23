@@ -35,6 +35,7 @@ var rootCommand = new RootCommand(
 {
     CreateCommand.Build(),
     ImportCommand.Build(),
+    PostCommand.Build(),
     AddCommand.Build(),
     RemoveCommand.Build(),
     ExtractCommand.Build(),
