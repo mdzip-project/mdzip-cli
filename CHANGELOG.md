@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.4.0] - 2026-12-22
 
 ### Added
 - **`mdz post`, for GitHub issues and Discussions**: `mdz post github issue draft.mdz --repo owner/project --image-repo owner/assets` publishes an `.mdz` draft. The entry document is the post (its first `#` heading the title, `<!-- post:skip -->` blocks left out), and its images are committed to a public repository in one commit and linked by `raw.githubusercontent.com` addresses pinned to that commit, changing only each image's path. Every check runs before anything is written: the text (UTF-8, U+FFFD, text garbled by a wrong encoding, hard-wrapped paragraphs), the images and links, and GitHub (repository, category, labels and push access, a private image repository). The post is read back and compared, and recorded in the draft's `manifest.json` as a `post` list entry, so `mdz post draft.mdz --update` edits it later and reuses unchanged images. `--dry-run` shows the title, image plan and body without writing anything, and works without a token; `--out`, `--out-images` and `--image-base` write the finished post for publishing elsewhere. The token comes from `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token` and is never printed. GitHub sits behind an `IPostDestination` interface, so other destinations can follow.
