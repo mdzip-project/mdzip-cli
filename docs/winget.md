@@ -45,10 +45,6 @@ assets). The same `wingetcreate submit <folder>` is used for the first publish
 and every update. `ManifestVersion` is `1.12.0` (the current client schema);
 `winget validate` will tell you if a newer client requires a bump.
 
-## Quick checklist
-
-See [winget-todo.md](../winget-todo.md) for the short step list.
-
 ## Automatic submission (the default)
 
 The `winget` job in `.github/workflows/release.yml` runs after each `v*` tag's
